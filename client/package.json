@@ -1,0 +1,20 @@
+{
+  "name": "minecraft-animation-client",
+  "version": "1.0.0",
+  "description": "Minecraft风格动画渲染客户端",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "skinview3d": "^3.0.1",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.160.0",
+    "typescript": "^5.3.2",
+    "vite": "^5.0.8"
+  }
+}
