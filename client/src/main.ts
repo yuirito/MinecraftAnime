@@ -11,6 +11,7 @@ declare global {
     testSalute: (characterId: string) => void;
     testStretch: (characterId: string) => void;
     testCrossArms: (characterId: string) => void;
+    testThink: (characterId: string) => void;
     testSurprise: (characterId: string) => void;
     testHappy: (characterId: string) => void;
     testSad: (characterId: string) => void;
@@ -364,6 +365,11 @@ function exposeGlobalFunctions() {
   window.testCrossArms = (characterId: string) => {
     console.log(`testCrossArms called for ${characterId}`);
     sceneManager.playAnimation(characterId, 'crossarms', { duration: 3000 });
+  };
+
+  window.testThink = (characterId: string) => {
+    console.log(`testThink called for ${characterId}`);
+    sceneManager.playAnimation(characterId, 'think', { duration: 3000 });
   };
 
   window.testSurprise = (characterId: string) => {

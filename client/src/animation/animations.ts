@@ -65,13 +65,18 @@ export class WaveAnimation extends BaseAnimation {
   animate(player: PlayerObject, time: number): void {
     const arm = this.hand === 'right' ? player.skin.rightArm : player.skin.leftArm;
     const t = time * this.speed;
+    const direction = this.hand === 'right' ? 1 : -1;
     
-    // 挥手动作 - 限制角度防止穿模
-    const waveAngle = Math.sin(t * 6) * 0.8; // 减小幅度防止穿模
-    const waveRotation = Math.max(-1.2, Math.min(0.5, -1.0 + Math.abs(waveAngle))); // 限制范围
+    // 手臂举过头顶
+    arm.rotation.x = -2.8; // 向上举起
+    arm.rotation.z = direction * (-0.3 + Math.sin(t * 6) * 0.5); // 左右挥动
+    arm.rotation.y = direction * 0.2; // 稍微向外
     
-    arm.rotation.x = waveRotation;
-    arm.rotation.z = (this.hand === 'right' ? -1 : 1) * Math.sin(t * 6 + Math.PI/2) * 0.3;
+    // 头部轻微转向挥手的方向
+    player.skin.head.rotation.y = direction * -0.2;
+    
+    // 身体轻微配合
+    player.skin.body.rotation.y = direction * -0.1;
   }
 }
 
@@ -92,7 +97,8 @@ export class NodAnimation extends BaseAnimation {
     const inCycleProgress = progress - cycle;
     
     if (cycle < this.count * 2) {
-      player.skin.head.rotation.x = -0.4 * Math.sin(inCycleProgress * Math.PI);
+      // 正值让头部向下点头
+      player.skin.head.rotation.x = 0.4 * Math.sin(inCycleProgress * Math.PI);
     }
   }
 }
@@ -135,18 +141,29 @@ export class JumpAnimation extends BaseAnimation {
 }
 
 /**
- * 思考动画 - 手托下巴
+ * 思考动画 - 右手扶下巴，左手托着右手肘
  */
 export class ThinkAnimation extends BaseAnimation {
   animate(player: PlayerObject, time: number): void {
-    // 头部倾斜
-    player.skin.head.rotation.z = Math.sin(time * 0.5) * 0.1;
-    player.skin.head.rotation.x = Math.sin(time * 0.7) * 0.05;
+    // 头部微微低下，表现思考状态
+    player.skin.head.rotation.x = 0.1 + Math.sin(time * 0.5) * 0.02;
+    player.skin.head.rotation.z = 0.05;
     
-    // 左手抬起到下巴位置
-    player.skin.leftArm.rotation.x = -1.2 + Math.sin(time * 0.5) * 0.2;
-    player.skin.leftArm.rotation.y = -0.3 + Math.sin(time * 0.3) * 0.1;
-    player.skin.leftArm.rotation.z = 0.3 + Math.sin(time * 0.4) * 0.1;
+    // 右手扶到下巴位置（向前抬起弯曲）
+    player.skin.rightArm.rotation.x = -1.3; // 向前抬起
+    player.skin.rightArm.rotation.z = -0.3; // 往身体中间靠
+    player.skin.rightArm.rotation.y = 0;    
+    
+    // 左手横过来托着右手肘（向前并向右侧弯曲）
+    player.skin.leftArm.rotation.x = -0.6;  // 向前抬起
+    player.skin.leftArm.rotation.z = -0.8;  // 往右侧（身体中间）横过来
+    player.skin.leftArm.rotation.y = -0.3;  // 往右侧旋转
+    
+    // 身体稍微前倾
+    player.skin.body.rotation.x = -0.03;
+    
+    // 轻微的呼吸节奏
+    player.skin.body.position.y = Math.sin(time * 2) * 0.003;
   }
 }
 
@@ -214,31 +231,99 @@ export class LookAtAnimation extends BaseAnimation {
 }
 
 /**
- * 拍手动画
+ * 拍手动画 - 基于Blockbench导出数据
  */
 export class ClapAnimation extends BaseAnimation {
-  animate(player: PlayerObject, time: number): void {
-    const t = time * 4; // 加快速度
-    const progress = (t % 2); // 0到2的循环
+  // 角度转弧度
+  private deg2rad(deg: number): number {
+    return deg * Math.PI / 180;
+  }
+  
+  // 线性插值
+  private lerp(a: number, b: number, t: number): number {
+    return a + (b - a) * t;
+  }
+  
+  // 关键帧插值
+  private interpolateKeyframes(
+    time: number,
+    keyframes: { time: number; value: number[] }[]
+  ): number[] {
+    // 找到当前时间所在的两个关键帧
+    let prevFrame = keyframes[0];
+    let nextFrame = keyframes[keyframes.length - 1];
     
-    if (progress < 1) {
-      // 靠拢阶段
-      const angle = -0.8 + progress * 1.6; // 从-0.8到+0.8
-      player.skin.leftArm.rotation.x = angle;
-      player.skin.rightArm.rotation.x = -angle;
-      
-      player.skin.leftArm.rotation.z = -0.5 + progress * 0.5;
-      player.skin.rightArm.rotation.z = 0.5 - progress * 0.5;
-    } else {
-      // 分开阶段
-      const p = progress - 1; // 0到1
-      const angle = 0.8 - p * 1.6; // 从+0.8到-0.8
-      player.skin.leftArm.rotation.x = angle;
-      player.skin.rightArm.rotation.x = -angle;
-      
-      player.skin.leftArm.rotation.z = 0 - p * 0.5;
-      player.skin.rightArm.rotation.z = 0 + p * 0.5;
+    for (let i = 0; i < keyframes.length - 1; i++) {
+      if (time >= keyframes[i].time && time < keyframes[i + 1].time) {
+        prevFrame = keyframes[i];
+        nextFrame = keyframes[i + 1];
+        break;
+      }
     }
+    
+    // 计算插值比例
+    const duration = nextFrame.time - prevFrame.time;
+    const t = duration > 0 ? (time - prevFrame.time) / duration : 0;
+    
+    // 插值计算
+    return [
+      this.lerp(prevFrame.value[0], nextFrame.value[0], t),
+      this.lerp(prevFrame.value[1], nextFrame.value[1], t),
+      this.lerp(prevFrame.value[2], nextFrame.value[2], t)
+    ];
+  }
+
+  animate(player: PlayerObject, time: number): void {
+    const animLength = 3.7083;
+    const t = (time * 1.5) % animLength; // 加速播放
+    
+    // 左手关键帧（角度）
+    const leftArmKeyframes = [
+      { time: 0.0, value: [-10, 10, 0] },
+      { time: 0.8333, value: [66.84316, -21.95158, 6.05994] },
+      { time: 1.2083, value: [80.43297, -17.15466, 1.10273] },
+      { time: 1.7917, value: [66.84316, -21.95158, 6.05994] },
+      { time: 2.1667, value: [80.43297, -17.15466, 1.10273] },
+      { time: 2.5417, value: [66.84316, -21.95158, 6.05994] },
+      { time: 2.9167, value: [80.43297, -17.15466, 1.10273] },
+      { time: 3.3333, value: [66.84316, -21.95158, 6.05994] },
+      { time: 3.7083, value: [80.43297, -17.15466, 1.10273] }
+    ];
+    
+    // 右手关键帧（角度）
+    const rightArmKeyframes = [
+      { time: 0.0, value: [10, 0, 0] },
+      { time: 0.8333, value: [83.8809, 21.69365, -16.17354] },
+      { time: 1.2083, value: [77.04266, 8.32681, -16.54586] },
+      { time: 1.7917, value: [83.8809, 21.69365, -16.17354] },
+      { time: 2.1667, value: [77.04266, 8.32681, -16.54586] },
+      { time: 2.5417, value: [83.8809, 21.69365, -16.17354] },
+      { time: 2.9167, value: [77.04266, 8.32681, -16.54586] },
+      { time: 3.3333, value: [83.8809, 21.69365, -16.17354] },
+      { time: 3.7083, value: [77.04266, 8.32681, -16.54586] }
+    ];
+    
+    // 获取当前帧的旋转值
+    const leftRot = this.interpolateKeyframes(t, leftArmKeyframes);
+    const rightRot = this.interpolateKeyframes(t, rightArmKeyframes);
+    
+    // 应用到骨骼（交换左右手数据，因为Blockbench和skinview3d模型朝向不同）
+    // 左手使用右手数据
+    player.skin.leftArm.rotation.x = -this.deg2rad(rightRot[0]);
+    player.skin.leftArm.rotation.y = this.deg2rad(rightRot[1]);
+    player.skin.leftArm.rotation.z = this.deg2rad(rightRot[2]);
+    
+    // 右手使用左手数据
+    player.skin.rightArm.rotation.x = -this.deg2rad(leftRot[0]);
+    player.skin.rightArm.rotation.y = this.deg2rad(leftRot[1]);
+    player.skin.rightArm.rotation.z = this.deg2rad(leftRot[2]);
+    
+    // 腿部姿势（也交换左右）
+    player.skin.leftLeg.rotation.x = this.deg2rad(10);
+    player.skin.rightLeg.rotation.x = -this.deg2rad(19.9136);
+    
+    // 身体轻微配合
+    player.skin.body.rotation.x = -0.03;
   }
 }
 
