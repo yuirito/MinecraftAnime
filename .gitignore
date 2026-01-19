@@ -33,3 +33,6 @@ npm-debug.log*
 
 # OS files
 Thumbs.db
+
+client/node_modules/*
+client/node_modules/.bin/esbuild.cmd
