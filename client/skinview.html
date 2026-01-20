@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minecraft播客演播厅</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      font-family: Arial, sans-serif;
+    }
+    
+    #main-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    
+    #three-container {
+      width: 100%;
+      height: 100%;
+    }
+    
+    #dialogue-box {
+      position: absolute;
+      top: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      padding: 1rem 1.5rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+      text-align: center;
+      min-width: 300px;
+      max-width: 600px;
+      text-align: center;
+      display: none;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    
+    #dialogue-box.visible {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    
+    #dialogue-speaker {
+      color: #4ade80;
+      font-weight: bold;
+      margin-bottom: 0.5rem;
+      font-size: 1.1rem;
+    }
+    
+    #dialogue-text {
+      color: #fff;
+      line-height: 1.6;
+    }
+    
+    #controls {
+      position: fixed;
+      top: 5rem;
+      right: 1rem;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(10px);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      max-height: calc(100vh - 7rem);
+      overflow-y: auto;
+      width: 250px;
+    }
+    
+    #controls button {
+      display: inline-block;
+      padding: 0.5rem 1rem;
+      margin: 0.25rem;
+      background: #3b82f6;
+      border: none;
+      border-radius: 0.25rem;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.8rem;
+      min-width: 70px;
+    }
+    
+    #controls button:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+    
+    .control-section {
+      margin-bottom: 1rem;
+      padding: 0.75rem;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .control-section label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: #60a5fa;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+    
+    .control-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+    
+    #controls button {
+      flex: 1 1 auto;
+      min-width: 60px;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.75rem;
+      margin: 0.125rem;
+    }
+    
+    /* 响应式设计 */
+    @media (max-width: 1200px) {
+      #controls {
+        position: fixed;
+        top: 5rem;
+        right: 1rem;
+        max-height: calc(100vh - 6rem);
+        width: 200px;
+      }
+    }
+    
+    /* 设置面板 */
+    #settings-panel {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      min-width: 220px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    
+    #settings-panel h4 {
+      font-size: 0.9rem;
+      color: #4ade80;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .setting-group {
+      margin-bottom: 1rem;
+    }
+    
+    .setting-group label {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      display: block;
+      margin-bottom: 0.4rem;
+    }
+    
+    .setting-group select,
+    .setting-group input[type="range"] {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 0.4rem 0.6rem;
+      border-radius: 0.25rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    
+    .setting-group input[type="range"] {
+      padding: 0;
+      height: 6px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    .setting-group input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+    }
+    
+    .range-value {
+      font-size: 0.75rem;
+      color: #60a5fa;
+      text-align: right;
+      margin-top: 0.2rem;
+    }
+    
+    .setting-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+    
+    .setting-row .setting-group {
+      flex: 1;
+    }
+    
+    #settings-panel button {
+      width: 100%;
+      padding: 0.5rem;
+      background: #3b82f6;
+      border: none;
+      border-radius: 0.25rem;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+      transition: background 0.2s;
+    }
+    
+    #settings-panel button:hover {
+      background: #2563eb;
+    }
+    
+    #settings-panel button.secondary {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    
+    #settings-panel button.secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    /* 模式切换按钮 */
+    .mode-toggle {
+      display: flex;
+      gap: 0.5rem;
+    }
+    
+    .mode-btn {
+      flex: 1;
+      padding: 0.5rem !important;
+      background: rgba(255, 255, 255, 0.1) !important;
+      border: 1px solid rgba(255, 255, 255, 0.2) !important;
+      font-size: 0.8rem !important;
+      margin: 0 !important;
+      transition: all 0.2s;
+    }
+    
+    .mode-btn:hover {
+      background: rgba(255, 255, 255, 0.2) !important;
+    }
+    
+    .mode-btn.active {
+      background: #3b82f6 !important;
+      border-color: #3b82f6 !important;
+    }
+    
+    /* 折叠按钮 */
+    .panel-toggle {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      z-index: 100;
+    }
+    
+    #settings-panel.collapsed {
+      display: none;
+    }
+    
+    /* 舱台效果 */
+    .stage-floor {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 80px;
+      background: linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 100%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="main-container">
+    <div id="three-container"></div>
+    
+    <div id="dialogue-box">
+      <div id="dialogue-speaker">Speaker</div>
+      <div id="dialogue-text">Dialogue text here...</div>
+    </div>
+    
+    <div id="controls">
+      <div class="control-section">
+        <label>基础动画</label>
+        <div class="control-buttons">
+          <button onclick="window.testTalk('character1')">角色1说话</button>
+          <button onclick="window.testTalk('character2')">角色2说话</button>
+          <button onclick="window.testWave('character1')">角色1挥手</button>
+          <button onclick="window.testWave('character2')">角色2挥手</button>
+          <button onclick="window.testNod('character1')">角色1点头</button>
+          <button onclick="window.testNod('character2')">角色2点头</button>
+        </div>
+      </div>
+      
+      <div class="control-section">
+        <label>情绪动画</label>
+        <div class="control-buttons">
+          <button onclick="window.testHappy('character1')">角色1开心</button>
+          <button onclick="window.testHappy('character2')">角色2开心</button>
+          <button onclick="window.testSad('character1')">角色1伤心</button>
+          <button onclick="window.testSad('character2')">角色2伤心</button>
+          <button onclick="window.testAngry('character1')">角色1生气</button>
+          <button onclick="window.testAngry('character2')">角色2生气</button>
+          <button onclick="window.testSurprise('character1')">角色1惊讶</button>
+          <button onclick="window.testSurprise('character2')">角色2惊讶</button>
+        </div>
+      </div>
+      
+      <div class="control-section">
+        <label>动作动画</label>
+        <div class="control-buttons">
+          <button onclick="window.testClap('character1')">角色1拍手</button>
+          <button onclick="window.testClap('character2')">角色2拍手</button>
+          <button onclick="window.testSalute('character1')">角色1敬礼</button>
+          <button onclick="window.testSalute('character2')">角色2敬礼</button>
+          <button onclick="window.testStretch('character1')">角色1伸懒腰</button>
+          <button onclick="window.testStretch('character2')">角色2伸懒腰</button>
+          <button onclick="window.testCrossArms('character1')">角色1抱臂</button>
+          <button onclick="window.testCrossArms('character2')">角色2抱臂</button>
+          <button onclick="window.testThink('character1')">角色1思考</button>
+          <button onclick="window.testThink('character2')">角色2思考</button>
+        </div>
+      </div>
+      
+      <div class="control-section">
+        <label>YSM风格动画</label>
+        <div class="control-buttons">
+          <button onclick="window.testYsmWalk('character1')">角色1行走</button>
+          <button onclick="window.testYsmWalk('character2')">角色2行走</button>
+          <button onclick="window.testYsmIdle('character1')">角色1待机</button>
+          <button onclick="window.testYsmIdle('character2')">角色2待机</button>
+          <button onclick="window.testYsmTurn('character1')">角色1转身</button>
+          <button onclick="window.testYsmTurn('character2')">角色2转身</button>
+          <button onclick="window.testYsmWave('character1')">角色1挥手</button>
+          <button onclick="window.testYsmWave('character2')">角色2挥手</button>
+        </div>
+      </div>
+      
+      <div class="control-section">
+        <label>自然动画</label>
+        <div class="control-buttons">
+          <button onclick="window.testNaturalWalk('character1')">角色1自然行走</button>
+          <button onclick="window.testNaturalWalk('character2')">角色2自然行走</button>
+          <button onclick="window.testNaturalIdle('character1')">角色1自然待机</button>
+          <button onclick="window.testNaturalIdle('character2')">角色2自然待机</button>
+          <button onclick="window.testNaturalWave('character1')">角色1自然挥手</button>
+          <button onclick="window.testNaturalWave('character2')">角色2自然挥手</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 设置面板 -->
+    <button class="panel-toggle" onclick="window.toggleSettings()">⚙️ 设置</button>
+    <div id="settings-panel">
+      <h4>🎮 场景设置</h4>
+      
+      <!-- 背景设置 -->
+      <div class="setting-group">
+        <label>🌄 背景场景</label>
+        <select id="background-select" onchange="window.changeBackground(this.value)">
+          <option value="default">默认渐变</option>
+          <optgroup label="🖼️ 预置图片">
+            <option value="preset-img:png/古风书桌.png">古风书桌</option>
+            <option value="preset-img:png/室内.png">室内</option>
+            <option value="preset-img:png/炉房.png">炉房</option>
+            <option value="preset-img:png/西瓜房.png">西瓜房</option>
+          </optgroup>
+          <optgroup label="🎬 预置GIF">
+            <option value="preset-gif:gif/室内.gif">室内动态</option>
+            <option value="preset-gif:gif/森林.gif">森林动态</option>
+          </optgroup>
+          <optgroup label="🎬 预置视频">
+            <option value="preset-video:mp4/夜景.mp4">夜景</option>
+            <option value="preset-video:mp4/樱花宴会.mp4">樱花宴会</option>
+            <option value="preset-video:mp4/炉火.mp4">炉火</option>
+          </optgroup>
+          <optgroup label="📁 自定义">
+            <option value="custom">自定义图片...</option>
+            <option value="custom-gif">自定义GIF...</option>
+            <option value="custom-video">自定义视频...</option>
+          </optgroup>
+        </select>
+      </div>
+      
+      <h4>👤 角色框设置</h4>
+      
+      <!-- 操作模式切换 -->
+      <div class="setting-group">
+        <label>🎮 操作模式</label>
+        <div class="mode-toggle">
+          <button id="drag-mode-btn" class="mode-btn active" onclick="window.setInteractionMode('drag')">👋 拖拽</button>
+          <button id="rotate-mode-btn" class="mode-btn" onclick="window.setInteractionMode('rotate')">🔄 旋转</button>
+        </div>
+      </div>
+      
+      <!-- 选择角色 -->
+      <div class="setting-group">
+        <label>选择角色</label>
+        <select id="char-select" onchange="window.selectCharacter(this.value)">
+          <option value="character1">主持人</option>
+          <option value="character2">嘉宾</option>
+        </select>
+      </div>
+      
+      <!-- 大小调整 -->
+      <div class="setting-group">
+        <label>📐 角色大小</label>
+        <input type="range" id="char-scale" min="50" max="150" value="100" oninput="window.updateCharScale(this.value)">
+        <div class="range-value"><span id="scale-value">100</span>%</div>
+      </div>
+      
+      <!-- 透明度调整 -->
+      <div class="setting-group">
+        <label>💧 框体透明度</label>
+        <input type="range" id="box-opacity" min="0" max="100" value="40" oninput="window.updateBoxOpacity(this.value)">
+        <div class="range-value"><span id="opacity-value">40</span>%</div>
+      </div>
+      
+      <!-- 位置微调 -->
+      <div class="setting-group">
+        <label>📍 位置微调</label>
+        <div class="setting-row">
+          <div class="setting-group">
+            <label>X</label>
+            <input type="range" id="char-x" min="0" max="100" value="10" oninput="window.updateCharPosition('x', this.value)">
+          </div>
+          <div class="setting-group">
+            <label>Y</label>
+            <input type="range" id="char-y" min="0" max="100" value="10" oninput="window.updateCharPosition('y', this.value)">
+          </div>
+        </div>
+      </div>
+      
+      <!-- 按钮 -->
+      <button onclick="window.resetCharacterLayout()">🔄 重置布局</button>
+      <button class="secondary" onclick="window.toggleSettings()">收起</button>
+    </div>
+  </div>
+  
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
