@@ -182,6 +182,73 @@
       background: #4ecdc4;
       cursor: pointer;
     }
+    
+    /* 文件上传按钮样式 */
+    .file-upload-wrapper {
+      position: relative;
+      overflow: hidden;
+      display: inline-block;
+      width: 100%;
+    }
+    
+    .file-upload-wrapper input[type="file"] {
+      position: absolute;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    
+    .upload-btn {
+      display: block;
+      width: 100%;
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      transition: all 0.3s;
+    }
+    
+    .upload-btn:hover {
+      transform: scale(1.02);
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    .screen-preview {
+      margin-top: 8px;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 5px;
+      font-size: 11px;
+      color: #888;
+      text-align: center;
+    }
+    
+    .screen-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 11px;
+    }
+    
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff6b6b;
+    }
+    
+    .status-dot.ready {
+      background: #4ecdc4;
+    }
   </style>
 </head>
 <body>
@@ -237,6 +304,21 @@
       </div>
       
       <div class="control-section">
+        <h3>📺 屏幕图像</h3>
+        <div class="file-upload-wrapper">
+          <span class="upload-btn">📂 选择图片替换屏幕</span>
+          <input type="file" id="screen-image-input" accept="image/*" onchange="handleScreenImageUpload()">
+        </div>
+        <div class="screen-preview">
+          <div>支持 PNG / JPG / GIF 格式</div>
+          <div class="screen-status">
+            <span class="status-dot" id="screen-status-dot"></span>
+            <span id="screen-status-text">等待加载模型...</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="control-section">
         <div class="slider-container">
           <label>动画速度: <span id="speed-value">1.0</span>x</label>
           <input type="range" id="animation-speed" min="0.1" max="3" step="0.1" value="1" onchange="setAnimationSpeed(this.value)">
@@ -249,6 +331,9 @@
       <p>鼠标右键: 平移视角</p>
       <p>滚轮: 缩放</p>
       <p id="fps">FPS: --</p>
+      <p id="camera-pos">Position: --</p>
+      <p id="camera-target">Target: --</p>
+      <p id="camera-zoom">Distance: --</p>
     </div>
   </div>
   

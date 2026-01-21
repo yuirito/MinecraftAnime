@@ -13,6 +13,23 @@ let clock: THREE.Clock;
 let gltfModel: GLTF | null = null;
 let animationSpeed = 1.0;
 
+// 大屏幕相关
+let screenMesh: THREE.Mesh | null = null;
+const textureLoader = new THREE.TextureLoader();
+
+// 相机动画相关
+let cameraAnimating = false;
+let cameraAnimStartTime = 0;
+const CAMERA_ANIM_DURATION = 3000; // 3秒
+
+// 相机起始位置
+const cameraStartPos = new THREE.Vector3(-0.43, 5.26, 31.41);
+const cameraStartTarget = new THREE.Vector3(-0.62, 3.62, 0.17);
+
+// 相机结束位置
+const cameraEndPos = new THREE.Vector3(-0.53, 4.41, 15.23);
+const cameraEndTarget = new THREE.Vector3(-0.62, 3.62, 0.17);
+
 // 角色骨骼引用
 interface CharacterBones {
   head?: THREE.Object3D;
@@ -144,7 +161,7 @@ function loadModel() {
       // 添加模型到场景
       scene.add(gltf.scene);
       
-      // 遍历模型节点，找到角色骨骼
+      // 遍历模型节点，找到角色骨骼和屏幕
       gltf.scene.traverse((node) => {
         console.log('Node:', node.name, node.type);
         
@@ -152,8 +169,41 @@ function loadModel() {
         if ((node as THREE.Mesh).isMesh) {
           node.castShadow = true;
           node.receiveShadow = true;
+          
+          // 查找使用 screen.001_baseColor.png 纹理的mesh（即大屏幕）
+          const mesh = node as THREE.Mesh;
+          const material = mesh.material as THREE.MeshStandardMaterial;
+          if (material && material.map) {
+            const textureName = (material.map as any).source?.data?.src || material.map.name || '';
+            console.log('Mesh:', node.name, 'Texture:', textureName);
+            
+            // 通过纹理名称或节点名称匹配屏幕
+            if (textureName.includes('screen') || 
+                textureName.includes('Screen') ||
+                node.name.toLowerCase().includes('screen') ||
+                node.name.includes('屏幕') ||
+                node.name.includes('大屏')) {
+              screenMesh = mesh;
+              console.log('✅ 找到屏幕mesh:', node.name);
+            }
+          }
         }
       });
+      
+      // 如果没找到，列出所有mesh供参考
+      if (!screenMesh) {
+        console.warn('⚠️ 未自动找到屏幕mesh，请查看控制台中的mesh列表');
+        console.log('📋 所有mesh节点：');
+        gltf.scene.traverse((node) => {
+          if ((node as THREE.Mesh).isMesh) {
+            const mat = (node as THREE.Mesh).material as THREE.MeshStandardMaterial;
+            console.log(`  - ${node.name}`, mat?.map ? `(有纹理)` : '');
+          }
+        });
+      }
+      
+      // 更新屏幕状态指示器
+      updateScreenStatus();
       
       // 解析角色骨骼
       parseCharacterBones(gltf.scene);
@@ -229,17 +279,41 @@ function parseCharacterBones(model: THREE.Object3D) {
 
 // 调整相机以适应模型
 function fitCameraToModel(model: THREE.Object3D) {
-  const box = new THREE.Box3().setFromObject(model);
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  
-  const maxDim = Math.max(size.x, size.y, size.z);
-  const fov = camera.fov * (Math.PI / 180);
-  let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
-  
-  camera.position.set(center.x, center.y + size.y * 0.3, center.z + cameraZ * 1.5);
-  controls.target.copy(center);
+  // 设置初始位置（远处）
+  camera.position.copy(cameraStartPos);
+  controls.target.copy(cameraStartTarget);
   controls.update();
+  
+  // 启动相机动画
+  startCameraAnimation();
+}
+
+// 启动相机动画
+function startCameraAnimation() {
+  cameraAnimating = true;
+  cameraAnimStartTime = performance.now();
+  console.log('🎥 相机动画开始');
+}
+
+// 更新相机动画
+function updateCameraAnimation() {
+  if (!cameraAnimating) return;
+  
+  const elapsed = performance.now() - cameraAnimStartTime;
+  const progress = Math.min(elapsed / CAMERA_ANIM_DURATION, 1);
+  
+  // 使用 easeOutCubic 缓动函数，让动画更自然
+  const eased = 1 - Math.pow(1 - progress, 3);
+  
+  // 插值相机位置
+  camera.position.lerpVectors(cameraStartPos, cameraEndPos, eased);
+  controls.target.lerpVectors(cameraStartTarget, cameraEndTarget, eased);
+  controls.update();
+  
+  if (progress >= 1) {
+    cameraAnimating = false;
+    console.log('🎥 相机动画结束');
+  }
 }
 
 // 窗口大小改变处理
@@ -253,6 +327,23 @@ function onWindowResize() {
 let frameCount = 0;
 let lastTime = performance.now();
 
+// 更新相机信息显示
+function updateCameraInfo() {
+  const posEl = document.getElementById('camera-pos');
+  const targetEl = document.getElementById('camera-target');
+  const zoomEl = document.getElementById('camera-zoom');
+  
+  if (posEl && targetEl && zoomEl) {
+    const pos = camera.position;
+    const target = controls.target;
+    const distance = camera.position.distanceTo(controls.target);
+    
+    posEl.textContent = `Pos: (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})`;
+    targetEl.textContent = `Target: (${target.x.toFixed(2)}, ${target.y.toFixed(2)}, ${target.z.toFixed(2)})`;
+    zoomEl.textContent = `Distance: ${distance.toFixed(2)}`;
+  }
+}
+
 // 动画循环
 function animate() {
   requestAnimationFrame(animate);
@@ -261,6 +352,9 @@ function animate() {
   
   // 更新控制器
   controls.update();
+  
+  // 更新相机动画
+  updateCameraAnimation();
   
   // 更新glTF动画
   if (mixer) {
@@ -285,6 +379,9 @@ function animate() {
     frameCount = 0;
     lastTime = currentTime;
   }
+  
+  // 更新相机信息显示
+  updateCameraInfo();
 }
 
 // 播放自定义动画
@@ -474,6 +571,177 @@ function setAnimationSpeed(speed: string) {
   document.getElementById('speed-value')!.textContent = animationSpeed.toFixed(1);
 }
 
+// ========== 屏幕图像替换功能 ==========
+
+// 设置屏幕图像（通过URL）
+function setScreenImage(imageUrl: string) {
+  if (!screenMesh) {
+    console.error('❌ 屏幕mesh未找到，无法更换图像');
+    return;
+  }
+  
+  textureLoader.load(
+    imageUrl,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false; // glTF模型通常需要关闭flipY
+      
+      // 获取材质
+      let material = screenMesh!.material as THREE.MeshStandardMaterial;
+      if (Array.isArray(material)) {
+        material = material[0] as THREE.MeshStandardMaterial;
+      }
+      
+      // 克隆材质避免影响其他对象
+      const newMaterial = material.clone();
+      newMaterial.map = texture;
+      newMaterial.emissive = new THREE.Color(0x333333); // 自发光让屏幕更亮
+      newMaterial.emissiveMap = texture;
+      newMaterial.needsUpdate = true;
+      
+      screenMesh!.material = newMaterial;
+      console.log('✅ 屏幕图像已更新:', imageUrl);
+    },
+    undefined,
+    (error) => {
+      console.error('❌ 加载屏幕图像失败:', error);
+    }
+  );
+}
+
+// 通过文件对象设置屏幕图像（用于文件上传）
+function setScreenImageFromFile(file: File) {
+  if (!screenMesh) {
+    console.error('❌ 屏幕mesh未找到，无法更换图像');
+    return;
+  }
+  
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl = e.target?.result as string;
+    
+    const img = new Image();
+    img.onload = () => {
+      // 处理图像：左右镜像 -> 逆时针旋转90度 -> 横向填充一倍
+      const processedCanvas = processScreenImage(img);
+      
+      const texture = new THREE.Texture(processedCanvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.needsUpdate = true;
+      
+      // 获取材质
+      let material = screenMesh!.material as THREE.MeshStandardMaterial;
+      if (Array.isArray(material)) {
+        material = material[0] as THREE.MeshStandardMaterial;
+      }
+      
+      // 克隆材质
+      const newMaterial = material.clone();
+      newMaterial.map = texture;
+      newMaterial.emissive = new THREE.Color(0x333333);
+      newMaterial.emissiveMap = texture;
+      newMaterial.needsUpdate = true;
+      
+      screenMesh!.material = newMaterial;
+      console.log('✅ 屏幕图像已从文件更新:', file.name);
+    };
+    img.src = dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+// 处理屏幕图像：左右镜像 -> 逆时针旋转90度 -> 横向填充一倍
+function processScreenImage(img: HTMLImageElement): HTMLCanvasElement {
+  const srcWidth = img.width;
+  const srcHeight = img.height;
+  
+  // 步骤1: 左右镜像
+  const mirrorCanvas = document.createElement('canvas');
+  mirrorCanvas.width = srcWidth;
+  mirrorCanvas.height = srcHeight;
+  const mirrorCtx = mirrorCanvas.getContext('2d')!;
+  mirrorCtx.translate(srcWidth, 0);
+  mirrorCtx.scale(-1, 1);
+  mirrorCtx.drawImage(img, 0, 0);
+  
+  // 步骤2: 逆时针旋转90度
+  // 旋转后宽高互换
+  const rotateCanvas = document.createElement('canvas');
+  rotateCanvas.width = srcHeight;  // 旋转后宽 = 原高
+  rotateCanvas.height = srcWidth;  // 旋转后高 = 原宽
+  const rotateCtx = rotateCanvas.getContext('2d')!;
+  rotateCtx.translate(0, rotateCanvas.height);
+  rotateCtx.rotate(-Math.PI / 2);  // 逆时针旋转90度
+  rotateCtx.drawImage(mirrorCanvas, 0, 0);
+  
+  // 步骤3: 横向填充一倍（左半边放置处理后的图像，右半边填充黑色）
+  // 最终输出为 2048x2048（或者宽度*2 x 高度）
+  const finalWidth = rotateCanvas.width * 2;
+  const finalHeight = rotateCanvas.height;
+  
+  const finalCanvas = document.createElement('canvas');
+  finalCanvas.width = finalWidth;
+  finalCanvas.height = finalHeight;
+  const finalCtx = finalCanvas.getContext('2d')!;
+  
+  // 填充白色背景
+  finalCtx.fillStyle = '#ffffff';
+  finalCtx.fillRect(0, 0, finalWidth, finalHeight);
+  
+  // 将处理后的图像放在左半边
+  finalCtx.drawImage(rotateCanvas, 0, 0);
+  
+  console.log(`🖼️ 图像处理完成: ${srcWidth}x${srcHeight} -> ${finalWidth}x${finalHeight}`);
+  
+  return finalCanvas;
+}
+
+// 手动设置屏幕mesh（通过节点名称）
+function setScreenMeshByName(nodeName: string) {
+  if (!gltfModel) {
+    console.error('❌ 模型尚未加载');
+    return;
+  }
+  
+  let found = false;
+  gltfModel.scene.traverse((node) => {
+    if (node.name === nodeName && (node as THREE.Mesh).isMesh) {
+      screenMesh = node as THREE.Mesh;
+      found = true;
+      console.log('✅ 手动设置屏幕mesh:', nodeName);
+    }
+  });
+  
+  if (!found) {
+    console.error('❌ 未找到名为', nodeName, '的mesh节点');
+  }
+}
+
+// 处理文件上传
+function handleScreenImageUpload() {
+  const input = document.getElementById('screen-image-input') as HTMLInputElement;
+  if (input && input.files && input.files[0]) {
+    setScreenImageFromFile(input.files[0]);
+  }
+}
+
+// 更新屏幕状态指示器
+function updateScreenStatus() {
+  const dot = document.getElementById('screen-status-dot');
+  const text = document.getElementById('screen-status-text');
+  
+  if (dot && text) {
+    if (screenMesh) {
+      dot.classList.add('ready');
+      text.textContent = '屏幕已就绪，可以替换图片';
+    } else {
+      dot.classList.remove('ready');
+      text.textContent = '未找到屏幕，请查看控制台';
+    }
+  }
+}
+
 // 暴露函数到全局
 declare global {
   interface Window {
@@ -483,6 +751,10 @@ declare global {
     setCameraView: (view: string) => void;
     resetCamera: () => void;
     setAnimationSpeed: (speed: string) => void;
+    setScreenImage: (imageUrl: string) => void;
+    setScreenImageFromFile: (file: File) => void;
+    setScreenMeshByName: (nodeName: string) => void;
+    handleScreenImageUpload: () => void;
   }
 }
 
@@ -492,6 +764,10 @@ window.stopSceneAnimation = stopSceneAnimation;
 window.setCameraView = setCameraView;
 window.resetCamera = resetCamera;
 window.setAnimationSpeed = setAnimationSpeed;
+window.setScreenImage = setScreenImage;
+window.setScreenImageFromFile = setScreenImageFromFile;
+window.setScreenMeshByName = setScreenMeshByName;
+window.handleScreenImageUpload = handleScreenImageUpload;
 
 // 角色选择事件
 document.getElementById('character-select')?.addEventListener('change', (e) => {
