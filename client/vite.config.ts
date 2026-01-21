@@ -20,7 +20,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        'model-preview': 'model-preview.html'
+        skinview: 'skinview.html'
       }
     }
   }
